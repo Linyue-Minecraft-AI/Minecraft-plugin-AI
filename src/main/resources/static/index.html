@@ -65,8 +65,7 @@
 <main>
   <h1>🧱 Minecraft Plugin AI Builder</h1>
   <p class="muted">
-    目标范围：Minecraft 1.7.10 至 1.21.x。
-    不同版本可能需要分别构建 JAR；页面会显示后端实际返回的构建状态。
+    当前目标：Paper 1.21.4 / Java 21。模型 API 密钥由服务器通过环境变量配置，不会发送到浏览器。
   </p>
 
   <section class="grid">
@@ -77,32 +76,9 @@
       <textarea id="prompt"
         placeholder="例如：玩家加入服务器时发送欢迎消息，并提供 /hello 命令">玩家加入服务器时发送欢迎消息，并提供 /hello 命令</textarea>
 
-      <div class="row">
-        <label for="minimum">最低版本
-          <select id="minimum">
-            <option value="1.7.10">1.7.10</option>
-            <option value="1.8.8">1.8.8</option>
-            <option value="1.12.2">1.12.2</option>
-            <option value="1.16.5">1.16.5</option>
-            <option value="1.20.4">1.20.4</option>
-            <option value="1.21.0">1.21.0</option>
-          </select>
-        </label>
-
-        <label for="maximum">最高版本
-          <select id="maximum">
-            <option value="1.21.x" selected>全部 1.21.x</option>
-            <option value="1.21.0">1.21.0</option>
-            <option value="1.20.4">1.20.4</option>
-            <option value="1.16.5">1.16.5</option>
-            <option value="1.12.2">1.12.2</option>
-          </select>
-        </label>
-      </div>
-
       <button id="generate">生成插件项目</button>
       <p class="muted">
-        版本号应由后端从实际可用的 Paper/Spigot 清单读取，不要在前端写死最新小版本。
+        生成后会先展示项目源码与 Maven 配置；构建在有资源和超时限制的 Docker 容器内进行。
       </p>
     </div>
 
@@ -111,6 +87,7 @@
       <div id="status" class="status">等待生成项目</div>
       <div id="version-list" class="muted"></div>
       <pre id="output">生成的文件、构建日志和错误信息会显示在这里。</pre>
+      <div id="artifacts"></div>
       <button id="build" disabled>构建所选版本</button>
     </div>
   </section>
@@ -152,20 +129,16 @@
       const data = await readJson(await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt,
-          minimumVersion: $("#minimum").value,
-          maximumVersion: $("#maximum").value
-        })
+        body: JSON.stringify({ prompt, minimumVersion: "1.21.4", maximumVersion: "1.21.4" })
       }));
 
       projectId = data.projectId;
       targetVersions = Array.isArray(data.targetVersions) ? data.targetVersions : [];
+      $("#artifacts").replaceChildren();
 
       $("#version-list").textContent =
         targetVersions.length ? "目标版本：" + targetVersions.join(", ") : "后端没有返回目标版本。";
 
-      let files = data.files || [];
       if (projectId) {
         const fileData = await readJson(await fetch(
           `/api/projects/${encodeURIComponent(projectId)}/files`
@@ -179,7 +152,7 @@
       $("#build").disabled = !projectId || targetVersions.length === 0;
     } catch (error) {
       status("生成失败：" + error.message);
-      $("#output").textContent = "请确认后端已启动，并实现 POST /api/generate。";
+      $("#output").textContent = error.message;
     } finally {
       $("#generate").disabled = false;
     }
@@ -202,16 +175,36 @@
       $("#output").textContent =
         (data.log || "后端没有返回构建日志。") +
         (data.artifacts?.length
-          ? "\n\n构建产物：\n" + data.artifacts.join("\n")
-          : "\n\n后端尚未提供可下载的 JAR。");
+          ? "\n\n构建产物已生成，可在下方下载。"
+          : data.status === "SUCCESS"
+            ? "\n\n构建成功但未返回下载地址。"
+            : "\n\n请根据状态和日志处理构建失败。");
+      $("#artifacts").replaceChildren();
+      for (const artifact of data.artifacts || []) {
+        const url = new URL(artifact, window.location.origin);
+        if (url.origin !== window.location.origin) continue;
+        const link = document.createElement("a");
+        link.href = url.href;
+        link.textContent = "下载插件 JAR";
+        link.download = "";
+        $("#artifacts").append(link);
+      }
     } catch (error) {
       status("构建请求失败：" + error.message);
-      $("#output").textContent =
-        "不要把“排队成功”当作 JAR 已构建成功。后端应返回真实构建状态、日志和下载地址。";
+      $("#output").textContent = error.message;
     } finally {
-      $("#build").disabled = false;
+      $("#build").disabled = !projectId || targetVersions.length === 0;
     }
   });
+
+  fetch("/api/status")
+    .then(readJson)
+    .then((data) => {
+      status(data.aiConfigured
+        ? `AI 已配置，目标 Paper ${data.targetVersion}`
+        : "AI 尚未配置：请在启动服务的环境中设置 OPENAI_API_KEY。");
+    })
+    .catch((error) => status("无法读取服务状态：" + error.message));
 </script>
 </body>
 </html>
