@@ -75,14 +75,12 @@ public class ProjectService {
 
         return new GenerateResponse(
                 projectId,
-                "TEMPLATE_ONLY",
                 List.of(selectedMaximum),
                 List.of(
                         "src/main/resources/plugin.yml",
                         "src/main/java/com/example/generated/GeneratedPlugin.java",
                         "REQUEST.txt",
-                        "metadata.json"),
-                "已创建模板。当前尚未接入 AI、版本清单或实际构建器。");
+                        "metadata.json"));
     }
 
     public BuildResponse build(BuildRequest request) {
@@ -108,8 +106,8 @@ public class ProjectService {
         return new BuildResponse(
                 "not-created",
                 "NOT_CONFIGURED",
-                List.of(),
-                "尚未运行构建，也没有生成 JAR。请先配置隔离构建 Worker。");
+                "尚未运行构建，也没有生成 JAR。请先配置隔离构建 Worker。",
+                List.of());
     }
 
     public Map<String, String> files(String projectId) {

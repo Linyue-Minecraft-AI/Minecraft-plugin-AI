@@ -1,4 +1,4 @@
-package io.github.aganga2003728.minecraftplugina.api;
+package io.github.aganga2003728.minecraftpluginai.api;
 
 import java.util.List;
 

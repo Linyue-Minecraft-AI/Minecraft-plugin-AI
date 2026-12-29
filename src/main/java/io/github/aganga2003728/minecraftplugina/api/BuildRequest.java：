@@ -1,5 +1,0 @@
-package io.github.aganga2003728.minecraftplugina.api;
-
-import java.util.List;
-
-public record BuildRequest(String projectId, List<String> versions) {}
