@@ -60,6 +60,7 @@ Paper API 与构建依赖。构建仅编译和打包插件，不会在构建时�
 
 - `GET /api/status`：读取 AI 是否配置及支持的 Paper 版本
 - `POST /api/generate`：生成插件项目
+- `GET /api/projects`：按最近创建顺序列出已保存项目及构建状态
 - `GET /api/projects/{id}/files`：读取项目文件
 - `POST /api/build`：在 Docker 中编译项目
 - `GET /api/projects/{id}/artifacts/plugin.jar`：下载构建产物

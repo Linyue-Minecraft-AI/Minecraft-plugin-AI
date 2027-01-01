@@ -1,11 +1,13 @@
 package io.github.aganga2003728.minecraftpluginai.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aganga2003728.minecraftpluginai.api.BuildRequest;
 import io.github.aganga2003728.minecraftpluginai.api.BuildResponse;
 import io.github.aganga2003728.minecraftpluginai.api.GenerateRequest;
 import io.github.aganga2003728.minecraftpluginai.api.GenerateResponse;
+import io.github.aganga2003728.minecraftpluginai.api.ProjectSummary;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -196,6 +200,30 @@ public class ProjectService {
         return result;
     }
 
+    public List<ProjectSummary> listProjects() {
+        if (!Files.isDirectory(projectRoot)) {
+            return List.of();
+        }
+
+        try (var directories = Files.list(projectRoot)) {
+            List<Path> projectDirectories = directories
+                    .filter(Files::isDirectory)
+                    .filter(path -> PROJECT_ID.matcher(
+                            path.getFileName().toString()).matches())
+                    .sorted(Comparator.comparingLong(
+                            this::lastModifiedMillis).reversed())
+                    .toList();
+            List<ProjectSummary> result = new ArrayList<>();
+            for (Path directory : projectDirectories) {
+                result.add(projectSummary(directory));
+            }
+            return result;
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Could not list project files", exception);
+        }
+    }
+
     public Path artifact(String projectId, String fileName) {
         Path projectDir = requireProjectDirectory(projectId);
         if (!"plugin.jar".equals(fileName)) {
@@ -362,10 +390,48 @@ public class ProjectService {
             return objectMapper.writeValueAsString(Map.of(
                     "prompt", request.prompt(),
                     "targetVersion", SUPPORTED_VERSION,
-                    "pluginName", plugin.name()));
+                    "pluginName", plugin.name(),
+                    "createdAt", Instant.now().toString()));
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException(
                     "Could not serialize project metadata", exception);
+        }
+    }
+
+    private ProjectSummary projectSummary(Path directory) {
+        Path metadataFile = directory.resolve("metadata.json");
+        try {
+            JsonNode metadata = Files.isRegularFile(metadataFile)
+                    ? objectMapper.readTree(metadataFile.toFile())
+                    : objectMapper.createObjectNode();
+            String createdAt = metadata.path("createdAt").asText("");
+            if (createdAt.isBlank()) {
+                createdAt = Files.getLastModifiedTime(directory)
+                        .toInstant().toString();
+            }
+            Path artifact = directory.resolve("target/plugin.jar");
+            return new ProjectSummary(
+                    directory.getFileName().toString(),
+                    metadata.path("pluginName").asText("Minecraft Plugin Project"),
+                    metadata.path("prompt").asText(""),
+                    metadata.path("targetVersion").asText(SUPPORTED_VERSION),
+                    createdAt,
+                    Files.isRegularFile(artifact) ? "SUCCESS" : "NOT_BUILT");
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Could not read project metadata: "
+                            + directory.getFileName(),
+                    exception);
+        }
+    }
+
+    private long lastModifiedMillis(Path path) {
+        try {
+            return Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Could not read project timestamp: " + path.getFileName(),
+                    exception);
         }
     }
 

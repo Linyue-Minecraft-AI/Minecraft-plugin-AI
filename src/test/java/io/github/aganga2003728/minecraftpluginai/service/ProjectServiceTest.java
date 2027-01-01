@@ -60,6 +60,11 @@ class ProjectServiceTest {
         assertTrue(pom.contains("<proc>none</proc>"));
         assertTrue(pluginYml.contains("hello:"));
         assertFalse(pom.contains("Add a hello command"));
+        var listedProject = projects.listProjects().getFirst();
+        assertEquals(response.projectId(), listedProject.projectId());
+        assertEquals("HelloPlugin", listedProject.pluginName());
+        assertEquals("Add a hello command", listedProject.prompt());
+        assertEquals("NOT_BUILT", listedProject.buildStatus());
     }
 
     @Test
