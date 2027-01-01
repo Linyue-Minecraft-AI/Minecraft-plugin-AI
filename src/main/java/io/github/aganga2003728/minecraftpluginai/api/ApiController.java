@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -35,6 +36,11 @@ public class ApiController {
     @GetMapping("/projects/{id}/files")
     public Map<String, String> files(@PathVariable String id) {
         return projects.files(id);
+    }
+
+    @GetMapping("/projects")
+    public List<ProjectSummary> projects() {
+        return projects.listProjects();
     }
 
     @GetMapping("/projects/{id}/artifacts/{filename}")
